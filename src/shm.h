@@ -26,7 +26,9 @@ private:
     std::string name_;
     size_t size_;
     uint8_t* data_ = nullptr;
+#ifdef _WIN32
     void* handle_ = nullptr;
+#endif
 };
 
 struct Layout {
