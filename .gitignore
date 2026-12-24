@@ -1,0 +1,5 @@
+/build*/
+__pycache__/
+# The Blackmagic SDK is never committed.
+Blackmagic*/
+DeckLinkAPI*

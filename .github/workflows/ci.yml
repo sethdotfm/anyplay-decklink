@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+          - os: windows-latest
+          # Not a platform of the helper. It adds the address and undefined behaviour checks.
+          - os: ubuntu-latest
+            sanitize: address,undefined
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build "-DSANITIZE=${{ matrix.sanitize }}"
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test the helper with fake cards
+        run: ctest --test-dir build -C Release --parallel 4 --output-on-failure
+
+  # Builds the real helper on a runner that has the SDK, when the repository variable
+  # DECKLINK_SDK_DIR names its folder. Only by hand, so a pull request never reaches the SDK.
+  # Nothing is uploaded: MeyerPro must finish the legal check of ADR 0013 before any release.
+  sdk:
+    name: build with the SDK (${{ matrix.os }})
+    if: ${{ github.event_name == 'workflow_dispatch' && vars.DECKLINK_SDK_DIR != '' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    env:
+      DECKLINK_SDK_DIR: ${{ vars.DECKLINK_SDK_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        shell: bash
+        run: cmake -S . -B build "-DDECKLINK_SDK_DIR=$DECKLINK_SDK_DIR"
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --parallel 4 --output-on-failure
